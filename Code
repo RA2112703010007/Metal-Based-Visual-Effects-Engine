@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metal Visual Effects Engine</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            overflow: hidden;
+        }
+        
+        #container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        #header {
+            background-color: #252526;
+            padding: 10px;
+            text-align: center;
+            font-size: 1.2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+        
+        #content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000;
+        }
+        
+        #preview {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        
+        #controls {
+            width: 300px;
+            background-color: #252526;
+            padding: 15px;
+            overflow-y: auto;
+            border-left: 1px solid #333;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+        
+        .control-group h3 {
+            margin-top: 0;
+            color: #58a6ff;
+        }
+        
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            cursor: pointer;
+        }
+        
+        .checkbox-label input {
+            margin-right: 8px;
+        }
+        
+        .slider-control {
+            margin: 10px 0;
+        }
+        
+        .slider-control label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        
+        .slider-control input[type="range"] {
+            width: 100%;
+        }
+        
+        .slider-value {
+            font-size: 0.8rem;
+            color: #aaa;
+            text-align: right;
+        }
+        
+        #fps-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(0,0,0,0.7);
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        
+        #device-select {
+            margin-top: 10px;
+            padding: 8px;
+            width: 100%;
+            background-color: #333;
+            color: white;
+            border: 1px solid #444;
+            border-radius: 4px;
+        }
+        
+        #start-button {
+            margin-top: 10px;
+            padding: 10px;
+            width: 100%;
+            background-color: #238636;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        #start-button:hover {
+            background-color: #2ea043;
+        }
+        
+        #status {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="header">
+            Metal Visual Effects Engine
+        </div>
+        <div id="content">
+            <div id="canvas-container">
+                <canvas id="preview" width="1280" height="720"></canvas>
+                <div id="fps-counter">FPS: 0</div>
+            </div>
+            <div id="controls">
+                <div class="control-group">
+                    <h3>Camera Settings</h3>
+                    <select id="device-select">
+                        <option value="">Select Camera</option>
+                    </select>
+                    <button id="start-button">Start Processing</button>
+                    <div id="status">Please select a camera device</div>
+                </div>
+                
+                <div class="control-group">
+                    <h3>Compute Shaders</h3>
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="blur-effect" >
+                        <label for="blur-effect">Gaussian Blur</label>
+                    </div>
+                    <div class="slider-control" id="blur-control">
+                        <label for="blur-amount">Blur Amount</label>
+                        <input type="range" id="blur-amount" min="0" max="100" value="30">
+                        <div class="slider-value">30</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="edge-effect">
+                        <label for="edge-effect">Edge Detection</label>
+                    </div>
+                    <div class="slider-control" id="edge-control">
+                        <label for="edge-threshold">Edge Threshold</label>
+                        <input type="range" id="edge-threshold" min="0" max="1" step="0.01" value="0.5">
+                        <div class="slider-value">0.5</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="grayscale-effect">
+                        <label for="grayscale-effect">Grayscale</label>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <h3>Vertex Shaders</h3>
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="warp-effect">
+                        <label for="warp-effect">Mesh Warp (Magnify)</label>
+                    </div>
+                    <div class="slider-control" id="warp-control">
+                        <label for="warp-strength">Warp Strength</label>
+                        <input type="range" id="warp-strength" min="0" max="100" value="30">
+                        <div class="slider-value">30</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="wave-effect">
+                        <label for="wave-effect">Wave Distortion</label>
+                    </div>
+                    <div class="slider-control" id="wave-control">
+                        <label for="wave-amount">Wave Amount</label>
+                        <input type="range" id="wave-amount" min="0" max="100" value="20">
+                        <div class="slider-value">20</div>
+                    </div>
+                    <div class="slider-control">
+                        <label for="wave-speed">Wave Speed</label>
+                        <input type="range" id="wave-speed" min="0" max="10" step="0.1" value="2">
+                        <div class="slider-value">2</div>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <h3>Fragment Shaders</h3>
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="chromatic-effect">
+                        <label for="chromatic-effect">Chromatic Aberration</label>
+                    </div>
+                    <div class="slider-control" id="chromatic-control">
+                        <label for="chromatic-amount">Aberration Amount</label>
+                        <input type="range" id="chromatic-amount" min="0" max="100" value="30">
+                        <div class="slider-value">30</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="tonemap-effect">
+                        <label for="tonemap-effect">Tone Mapping</label>
+                    </div>
+                    <div class="slider-control" id="tonemap-control">
+                        <label for="tonemap-exposure">Exposure</label>
+                        <input type="range" id="tonemap-exposure" min="0" max="2" step="0.1" value="1">
+                        <div class="slider-value">1</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="grain-effect">
+                        <label for="grain-effect">Film Grain</label>
+                    </div>
+                    <div class="slider-control" id="grain-control">
+                        <label for="grain-amount">Grain Amount</label>
+                        <input type="range" id="grain-amount" min="0" max="100" value="20">
+                        <div class="slider-value">20</div>
+                    </div>
+                    
+                    <div class="checkbox-label">
+                        <input type="checkbox" id="vignette-effect">
+                        <label for="vignette-effect">Vignette</label>
+                    </div>
+                    <div class="slider-control" id="vignette-control">
+                        <label for="vignette-amount">Vignette Amount</label>
+                        <input type="range" id="vignette-amount" min="0" max="100" value="40">
+                        <div class="slider-value">40</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@monaco-editor/loader@1.3.2"></script>
+    <script>
+        // Main application state
+        const state = {
+            active: false,
+            cameraStream: null,
+            videoTrack: null,
+            devices: [],
+            selectedDeviceId: '',
+            fps: {
+                lastTimestamp: 0,
+                count: 0,
+                display: 0
+            },
+            effects: {
+                blur: {
+                    active: false,
+                    amount: 30
+                },
+                edge: {
+                    active: false,
+                    threshold: 0.5
+                },
+                grayscale: {
+                    active: false
+                },
+                warp: {
+                    active: false,
+                    strength: 30
+                },
+                wave: {
+                    active: false,
+                    amount: 20,
+                    speed: 2
+                },
+                chromatic: {
+                    active: false,
+                    amount: 30
+                },
+                tonemap: {
+                    active: false,
+                    exposure: 1
+                },
+                grain: {
+                    active: false,
+                    amount: 20
+                },
+                vignette: {
+                    active: false,
+                    amount: 40
+                }
+            },
+            lastTime: 0
+        };
+
+        // UI Elements
+        const elements = {
+            canvas: document.getElementById('preview'),
+            deviceSelect: document.getElementById('device-select'),
+            startButton: document.getElementById('start-button'),
+            status: document.getElementById('status'),
+            fpsCounter: document.getElementById('fps-counter'),
+            // Effect checkboxes
+            blurEffect: document.getElementById('blur-effect'),
+            edgeEffect: document.getElementById('edge-effect'),
+            grayscaleEffect: document.getElementById('grayscale-effect'),
+            warpEffect: document.getElementById('warp-effect'),
+            waveEffect: document.getElementById('wave-effect'),
+            chromaticEffect: document.getElementById('chromatic-effect'),
+            tonemapEffect: document.getElementById('tonemap-effect'),
+            grainEffect: document.getElementById('grain-effect'),
+            vignetteEffect: document.getElementById('vignette-effect'),
+            // Sliders
+            blurAmount: document.getElementById('blur-amount'),
+            edgeThreshold: document.getElementById('edge-threshold'),
+            warpStrength: document.getElementById('warp-strength'),
+            waveAmount: document.getElementById('wave-amount'),
+            waveSpeed: document.getElementById('wave-speed'),
+            chromaticAmount: document.getElementById('chromatic-amount'),
+            tonemapExposure: document.getElementById('tonemap-exposure'),
+            grainAmount: document.getElementById('grain-amount'),
+            vignetteAmount: document.getElementById('vignette-amount'),
+            // Slider displays
+            blurDisplay: document.querySelector('#blur-control .slider-value'),
+            edgeDisplay: document.querySelector('#edge-control .slider-value'),
+            warpDisplay: document.querySelector('#warp-control .slider-value'),
+            waveDisplay: document.querySelector('#wave-control .slider-value'),
+            chromaticDisplay: document.querySelector('#chromatic-control .slider-value'),
+            tonemapDisplay: document.querySelector('#tonemap-control .slider-value'),
+            grainDisplay: document.querySelector('#grain-control .slider-value'),
+            vignetteDisplay: document.querySelector('#vignette-control .slider-value')
+        };
+
+        // WebGPU/Metal setup
+        let device;
+        let context;
+        let pipeline;
+        let vertexBuffer;
+        let uniformBuffer;
+        let texture;
+        let sampler;
+        let renderPassDescriptor;
+        let videoTexture;
+        let videoTextureSize = [1280, 720];
+
+        // Initialize the application
+        async function init() {
+            // Set up UI event listeners
+            setupEventListeners();
+            
+            // Try to initialize WebGPU/Metal
+            try {
+                await initWebGPU();
+                
+                // Load available cameras
+                await loadCameras();
+                
+                elements.status.textContent = 'Ready to start';
+            } catch (error) {
+                elements.status.textContent = `Error: ${error.message}`;
+                console.error(error);
+            }
+        }
+
+        // Set up UI event listeners
+        function setupEventListeners() {
+            // Device selection
+            elements.deviceSelect.addEventListener('change', async (e) => {
+                state.selectedDeviceId = e.target.value;
+            });
+            
+            // Start/stop button
+            elements.startButton.addEventListener('click', async () => {
+                if (state.active) {
+                    stopProcessing();
+                    elements.startButton.textContent = 'Start Processing';
+                    elements.status.textContent = 'Processing stopped';
+                } else {
+                    if (state.selectedDeviceId) {
+                        await startProcessing();
+                        elements.startButton.textContent = 'Stop Processing';
+                        elements.status.textContent = 'Processing...';
+                    } else {
+                        elements.status.textContent = 'Please select a camera first';
+                    }
+                }
+            });
+            
+            // Effect toggles
+            elements.blurEffect.addEventListener('change', (e) => {
+                state.effects.blur.active = e.target.checked;
+                document.getElementById('blur-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.edgeEffect.addEventListener('change', (e) => {
+                state.effects.edge.active = e.target.checked;
+                document.getElementById('edge-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.grayscaleEffect.addEventListener('change', (e) => {
+                state.effects.grayscale.active = e.target.checked;
+            });
+            
+            elements.warpEffect.addEventListener('change', (e) => {
+                state.effects.warp.active = e.target.checked;
+                document.getElementById('warp-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.waveEffect.addEventListener('change', (e) => {
+                state.effects.wave.active = e.target.checked;
+                document.getElementById('wave-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.chromaticEffect.addEventListener('change', (e) => {
+                state.effects.chromatic.active = e.target.checked;
+                document.getElementById('chromatic-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.tonemapEffect.addEventListener('change', (e) => {
+                state.effects.tonemap.active = e.target.checked;
+                document.getElementById('tonemap-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.grainEffect.addEventListener('change', (e) => {
+                state.effects.grain.active = e.target.checked;
+                document.getElementById('grain-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            elements.vignetteEffect.addEventListener('change', (e) => {
+                state.effects.vignette.active = e.target.checked;
+                document.getElementById('vignette-control').style.opacity = e.target.checked ? 1 : 0.5;
+            });
+            
+            // Slider controls
+            elements.blurAmount.addEventListener('input', (e) => {
+                state.effects.blur.amount = parseInt(e.target.value);
+                elements.blurDisplay.textContent = e.target.value;
+            });
+            
+            elements.edgeThreshold.addEventListener('input', (e) => {
+                state.effects.edge.threshold = parseFloat(e.target.value);
+                elements.edgeDisplay.textContent = e.target.value;
+            });
+            
+            elements.warpStrength.addEventListener('input', (e) => {
+                state.effects.warp.strength = parseInt(e.target.value);
+                elements.warpDisplay.textContent = e.target.value;
+            });
+            
+            elements.waveAmount.addEventListener('input', (e) => {
+                state
